@@ -19,7 +19,7 @@ Bảng phím trên điện thoại hoặc iPad thì nhiều app đã có sẵn. 
 
 ## Có gì
 - **Phím tắt:** 10 ô mở web, app, thư mục, chụp vùng màn hình, khóa máy. Tự đổi được.
-- **Máy Mac:** CPU, bộ nhớ, ổ cứng, tốc độ mạng.
+- **Thiết bị:** CPU, bộ nhớ, ổ cứng, tốc độ mạng.
 - **Nhạc:** phát, dừng, chuyển bài Spotify và chỉnh âm lượng.
 - **AI:** đồng hồ và phần trăm còn lại của Claude, ChatGPT, Gemini (số do bạn tự gửi vào, xem bên dưới).
 
