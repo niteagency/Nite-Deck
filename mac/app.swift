@@ -6,7 +6,7 @@ final class D: NSObject, NSApplicationDelegate {
   let goc = Bundle.main.resourcePath! + "/may-chu", node = Bundle.main.object(forInfoDictionaryKey: "DuongNode") as? String ?? "/opt/homebrew/bin/node", tuBat = NSMenuItem(title: "Tự bật khi mở máy", action: #selector(bat), keyEquivalent: "")
   func applicationDidFinishLaunching(_ n: Notification) {
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength); item.button?.image = NSImage(systemSymbolName: "square.grid.3x2.fill", accessibilityDescription: "Nite Deck")
-    let m = NSMenu(); for (t, s) in [("Ghép iPhone…", #selector(ghep)), ("Đổi màu và logo…", #selector(giaoDien))] { let i = NSMenuItem(title: t, action: s, keyEquivalent: ""); i.target = self; m.addItem(i) }
+    let m = NSMenu(); for (t, s) in [("Ghép điện thoại…", #selector(ghep)), ("Đổi màu và logo…", #selector(giaoDien))] { let i = NSMenuItem(title: t, action: s, keyEquivalent: ""); i.target = self; m.addItem(i) }
     tuBat.target = self; tuBat.state = SMAppService.mainApp.status == .enabled ? .on : .off; m.addItem(tuBat); m.addItem(.separator())
     let q = NSMenuItem(title: "Tắt Nite Deck", action: #selector(tat), keyEquivalent: "q"); q.target = self; m.addItem(q); item.menu = m; chay()
   }

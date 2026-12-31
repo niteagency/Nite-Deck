@@ -1,4 +1,4 @@
-// Nite Deck: Google Home hoặc iPhone trong cùng Wi-Fi bấm, máy tính này làm. Chỉ chạy các ô có trong cấu hình, không nhận lệnh tự do.
+// Nite Deck: Google Home hoặc điện thoại trong cùng Wi-Fi bấm, máy tính này làm. Chỉ chạy các ô có trong cấu hình, không nhận lệnh tự do.
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { tim, Hub, DASH, NEN } from './hub.mjs'; import { xepCard, duongRa } from './mang.mjs';
 const GOC = path.dirname(fileURLToPath(import.meta.url)), CONG = +(process.env.BP_CONG || 7788), THU = process.env.BP_THU === '1';   // THU: chỉ ghi lại việc, không làm thật
 const HE = await import(process.platform === 'win32' ? './may/win.mjs' : './may/mac.mjs');   // phần riêng của từng hệ điều hành
@@ -62,11 +62,11 @@ async function giuHub() {
     const a = await h.dang(), dash = a?.appId === DASH, trong = !a || a.appId === NEN || a.isIdleScreen;
     if (!trongGio()) { if (dash) await h.tat(); hub.tt = 'Ngoài giờ, Google Home về màn chờ'; }
     else if (dash && Date.now() - hub.goi < 90e3) hub.tt = 'Đang hiện'; else if (!trong && !dash) hub.tt = `Google Home đang chiếu ${a.displayName}, để yên`;
-    else { const toi = h.s.localAddress.replace(/^::ffff:/, ''); if (dash) await h.tat(); await h.mo(`http://${toi}:${CONG}/man#k=${ch.hub.khoa}`); for (let i = 0; i < 20 && Date.now() - hub.goi > 15e3; i++) await new Promise((x) => setTimeout(x, 1000)); if (Date.now() - hub.goi > 15e3) throw new Error('Google Home mở rồi nhưng trang chưa lên'); hub.tt = 'Đang hiện'; }
+    else { const toi = h.s.localAddress.replace(/^::ffff:/, ''); if (dash) await h.tat(); await h.mo(`http://${toi}:${CONG}/man#k=${ch.hub.khoa}`); for (let i = 0; i < 20 && Date.now() - hub.goi > 15e3; i++) await new Promise((x) => setTimeout(x, 1000)); if (Date.now() - hub.goi > 15e3) throw new Error(`Google Home chưa vào được máy tính này, bạn cho phép Nite Deck (cổng ${CONG}) qua tường lửa`); hub.tt = 'Đang hiện'; }
     hub.hong = 0;
   } catch (e) { hub.hong++; hub.tt = e.message; } finally { h?.dong(); hub.ban = false; }
 }
-// Máy Mac vừa thức dậy hoặc vừa đổi Wi-Fi (đem về công ty): tìm lại Google Home ngay, không chờ hết giờ nghỉ
+// Máy tính vừa thức dậy hoặc vừa đổi Wi-Fi (đem về công ty): tìm lại Google Home ngay, không chờ hết giờ nghỉ
 let mangCu = '', nhipCu = Date.now(); const mang = () => Object.values(os.networkInterfaces()).flat().filter((x) => x.family === 'IPv4' && !x.internal).map((x) => x.address).sort().join();
 if (!THU) { mangCu = mang(); setInterval(giuHub, 60e3).unref(); setTimeout(giuHub, 3000);
   setInterval(() => { const m = mang(), t = Date.now(), day = t - nhipCu > 30e3; nhipCu = t; if (m === mangCu && !day) return; mangCu = m; hub.ip = null; hub.hong = 0; if (m) for (const x of [4e3, 20e3]) setTimeout(giuHub, x); }, 5000).unref(); }
@@ -95,7 +95,7 @@ const mc = http.createServer(async (q, r) => {
       r.setHeader('content-security-policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://i.scdn.co; connect-src 'self' ws://localhost:8008; media-src 'self' data: blob:; frame-ancestors 'none'");
       r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return r.end(fs.readFileSync(path.join(GOC, 'web/index.html'), 'utf8').replace('<body>', '<body class="hub">').replace('</body>', '<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js" async onload="giuMan()"></script></body>'));
     }
-    if (duong.startsWith('/ghep')) {   // chỉ mở được ngay trên máy Mac này
+    if (duong.startsWith('/ghep')) {   // chỉ mở được ngay trên máy tính này
       if (!may || q.headers['sec-fetch-site'] === 'cross-site') throw loi('Trang này chỉ mở được ngay trên máy tính chạy Nite Deck', 403);
       if (q.method === 'GET' && duong === '/ghep') { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return r.end(fs.readFileSync(path.join(GOC, 'web/ghep.html'))); }
       if (q.method !== 'POST' || q.headers['content-type'] !== 'application/json' || !q.headers.origin) throw loi('Không có', 404);

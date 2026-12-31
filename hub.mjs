@@ -1,12 +1,20 @@
 // Nói chuyện với Google Home (Nest Hub) trong cùng Wi-Fi: tìm máy, mở một trang web trên màn, xem màn đang chạy gì.
-import tls from 'node:tls'; import dgram from 'node:dgram'; import { EventEmitter } from 'node:events';
+import tls from 'node:tls'; import dgram from 'node:dgram'; import os from 'node:os'; import { EventEmitter } from 'node:events';
 export const NEN = 'E8C28D3C', DASH = '84912283';   // màn chờ của Google Home; ứng dụng mở trang web (DashCast)
 const R = 'urn:x-cast:com.google.cast.receiver', N = 'urn:x-cast:com.google.cast.tp.', D = 'urn:x-cast:com.madmod.dashcast';
-export const tim = (ms = 3000) => new Promise((ok) => {   // hỏi mDNS, trả về [{ id, ten, loai, ip }]
-  const s = dgram.createSocket('udp4'), thay = new Map(), xong = () => { try { s.close(); } catch {} ok([...thay.values()]); };
-  s.on('error', xong); s.on('message', (b, r) => { const t = {}; let i = 0; while ((i = b.indexOf('=', i + 1)) > 0) { let k = i; while (k > 0 && b[k - 1] > 96 && b[k - 1] < 123 && i - k < 3) k--; const n = b[k - 1], ten = b.toString('latin1', k, i); if (['id', 'fn', 'md'].includes(ten) && k - 1 + n < b.length) t[ten] ??= b.toString('utf8', i + 1, k + n); } if (t.id && t.md) thay.set(t.id, { id: t.id, ten: t.fn || t.md, loai: t.md, ip: r.address }); });
-  const q = Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]), Buffer.from('\x0b_googlecast\x04_tcp\x05local\0\0\x0c\x80\x01', 'latin1')]), hoi = () => s.send(q, 5353, '224.0.0.251', () => {});
-  s.bind(0, () => { hoi(); setTimeout(hoi, ms / 3); }); setTimeout(xong, ms);
+// Đọc gói trả lời mDNS, trả về { id, ten, loai } hoặc null nếu không phải thiết bị Cast
+export const docGoi = (b) => { const t = {}; let i = 0; while ((i = b.indexOf('=', i + 1)) > 0) { let k = i; while (k > 0 && b[k - 1] > 96 && b[k - 1] < 123 && i - k < 3) k--; const n = b[k - 1], ten = b.toString('latin1', k, i); if (['id', 'fn', 'md'].includes(ten) && k - 1 + n < b.length) t[ten] ??= b.toString('utf8', i + 1, k + n); } return t.id && t.md ? { id: t.id, ten: t.fn || t.md, loai: t.md } : null; };
+const cacCard = () => Object.values(os.networkInterfaces()).flat().filter((x) => x.family === 'IPv4' && !x.internal).map((x) => x.address);
+// Hỏi mDNS, trả về [{ id, ten, loai, ip }]. Hỏi qua từng card: máy có WSL, VPN hay cắm cả dây lẫn Wi-Fi thì card mặc định có thể không phải card nhìn thấy Google Home
+export const tim = (ms = 3000, { card = cacCard(), cong = 5353 } = {}) => new Promise((ok) => {
+  const q = Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]), Buffer.from('\x0b_googlecast\x04_tcp\x05local\0\0\x0c\x80\x01', 'latin1')]), thay = new Map(), mo = new Set();
+  for (const c of [null, ...card]) {   // null: card mặc định của hệ điều hành
+    const s = dgram.createSocket('udp4'), dong = () => { if (mo.delete(s)) try { s.close(); } catch {} }, hoi = () => { if (mo.has(s)) s.send(q, cong, '224.0.0.251', () => {}); }; mo.add(s);
+    s.on('error', dong); s.on('message', (b, r) => { const m = docGoi(b); if (m) thay.set(m.id, { ...m, ip: r.address }); });
+    s.bind(0, () => { try { if (c) s.setMulticastInterface(c); } catch { return dong(); } hoi(); setTimeout(hoi, ms / 3); });
+    setTimeout(dong, ms);
+  }
+  setTimeout(() => ok([...thay.values()]), ms);
 });
 const vi = (n) => { const o = []; while (n > 127) { o.push(n & 127 | 128); n >>>= 7; } o.push(n); return Buffer.from(o); }, chu = (f, s) => { const b = Buffer.from(s); return Buffer.concat([Buffer.from([f << 3 | 2]), vi(b.length), b]); };
 export class Hub extends EventEmitter {
