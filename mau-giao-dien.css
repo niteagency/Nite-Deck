@@ -1,0 +1,17 @@
+/* Màu của Nite Deck. Sửa rồi lưu, iPhone tự đổi sau vài giây. Xóa tệp này thì lần mở app sau sẽ có lại bản gốc.
+   Trong cùng thư mục này, thả thêm tệp của bạn (đúng tên) để thay hình:
+     logo.png    logo ở góc trên bên trái
+     nhac.png    hình trang Nhạc khi chưa có ảnh bìa
+     icon.png    biểu tượng trên màn hình chính iPhone, hình vuông 512 x 512 (thêm lại vào MH chính để thấy) */
+:root {
+  --nen: #0d0504;        /* màu nền */
+  --sang1: #b80500cc;    /* quầng sáng góc dưới trái, muốn bỏ thì ghi transparent */
+  --sang2: #c4480099;    /* quầng sáng góc trên phải */
+  --nhan: #e00000;       /* màu nhấn: thẻ đang chọn, ô vừa chạm */
+  --nhan2: #fe7001;      /* màu nhấn sáng, phần đầu của dải màu */
+  --nhan-dam: #850000;   /* màu nhấn đậm, phần cuối của dải màu */
+  --chu: #ffffff;        /* chữ */
+  --chu2: #ffc58a;       /* biểu tượng và chữ phụ */
+  --anh-nen: none;       /* ảnh nền: thả nen.jpg vào thư mục này rồi ghi url(/gd/nen.jpg) */
+  --loc-nhac: brightness(0) invert(1);   /* tô trắng nhac.png, muốn giữ màu gốc thì ghi none */
+}

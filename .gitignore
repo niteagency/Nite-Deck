@@ -1,0 +1,8 @@
+.DS_Store
+*.log
+/tay
+/NiteDeck
+node_modules/
+cau-hinh.json*
+ai.json*
+.env
