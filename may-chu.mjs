@@ -1,5 +1,5 @@
 // Nite Deck: Google Home hoặc iPhone trong cùng Wi-Fi bấm, máy tính này làm. Chỉ chạy các ô có trong cấu hình, không nhận lệnh tự do.
-import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { tim, Hub, DASH, NEN } from './hub.mjs';
+import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { tim, Hub, DASH, NEN } from './hub.mjs'; import { xepCard, duongRa } from './mang.mjs';
 const GOC = path.dirname(fileURLToPath(import.meta.url)), CONG = +(process.env.BP_CONG || 7788), THU = process.env.BP_THU === '1';   // THU: chỉ ghi lại việc, không làm thật
 const HE = await import(process.platform === 'win32' ? './may/win.mjs' : './may/mac.mjs');   // phần riêng của từng hệ điều hành
 const KHO = process.env.BP_KHO || HE.KHO, TEP = path.join(KHO, 'cau-hinh.json');
@@ -48,7 +48,7 @@ function ghiAi(ds) {
 const soAi = () => { const a = aiMay(); return a ? { noi: true, ai: a } : { noi: false }; };
 // ---- Cửa vào ----
 const TINH = { '/': ['index.html', 'text/html'], '/phim.js': ['phim.js', 'text/javascript'], '/phim.css': ['phim.css', 'text/css'], '/nite-lockup.png': ['nite-lockup.png', 'image/png'], '/sao.png': ['sao.png', 'image/png'], '/icon.png': ['icon.png', 'image/png'], '/qrcode.js': ['qrcode.js', 'text/javascript'], '/ghep.js': ['ghep.js', 'text/javascript'] };
-const TEN = HE.tenMay(), ips = () => Object.values(os.networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
+let ra = null; const TEN = HE.tenMay(), ips = () => xepCard(os.networkInterfaces(), ra);   // địa chỉ đầu là card nối ra router
 const trongNha = (a) => { a = a.replace(/^::ffff:/, ''); return /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a) || a === '::1' || /^(fe80|f[cd])/i.test(a); }, laMay = (a) => /^(::ffff:)?127\.|^::1$/.test(a);
 let vL = 0, vC = ''; const banWeb = () => { if (Date.now() - vL > 10000) { vL = Date.now(); vC = String(Math.max(...['index.html', 'phim.js', 'phim.css'].map((f) => path.join(GOC, 'web', f)).concat(GD, fs.readdirSync(GD).map((f) => path.join(GD, f))).map((f) => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs || 0))); } return vC; };   // đổi thì iPhone tự tải lại
 // ---- Google Home: mở Nite Deck trên màn, bị tắt thì mở lại. Ai đang chiếu thứ khác thì để yên ----
@@ -73,7 +73,7 @@ const so = new Map(), sai = new Map();
 function kiem(q, than, duong) {
   const ip = q.socket.remoteAddress, t = Date.now(), s = (sai.get(ip) || []).filter((x) => t - x < 600e3);
   const g = q.headers['x-t'], n = q.headers['x-n'] || '', k = Buffer.from(q.headers['x-k'] || '', 'hex'), khop = (m) => k.length === 32 && crypto.timingSafeEqual(k, crypto.createHmac('sha256', m).update([q.method, duong, g, n, than].join('\n')).digest()), laHub = !!ch.hub && ip.replace(/^::ffff:/, '') === hub.ipDung && khop(ch.hub.khoa);
-  if (laHub) hub.goi = Date.now(); if (!(laHub || khop(ch.khoa)) || !/^[\w-]{16,64}$/.test(n)) { s.push(t); if (sai.size > 500) sai.clear(); sai.set(ip, s); if (s.length > 40) throw loi('Thử sai quá nhiều, 10 phút nữa thử lại', 429); throw loi('Mã ghép không đúng, bạn quét lại mã trên máy Mac', 401); }
+  if (laHub) hub.goi = Date.now(); if (!(laHub || khop(ch.khoa)) || !/^[\w-]{16,64}$/.test(n)) { s.push(t); if (sai.size > 500) sai.clear(); sai.set(ip, s); if (s.length > 40) throw loi('Thử sai quá nhiều, 10 phút nữa thử lại', 429); throw loi('Mã ghép không đúng, bạn quét lại mã trên máy tính', 401); }
   if (!(Math.abs(t - g) < 60e3)) throw Object.assign(loi('Lệch giờ', 409), { gio: t });
   for (const [x, h] of so) if (h < t) so.delete(x); if (so.has(n)) throw loi('Lệnh đã dùng rồi', 409); so.set(n, t + 180e3);
 }
@@ -94,14 +94,14 @@ const mc = http.createServer(async (q, r) => {
       r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return r.end(fs.readFileSync(path.join(GOC, 'web/index.html'), 'utf8').replace('<body>', '<body class="hub">').replace('</body>', '<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js" async onload="giuMan()"></script></body>'));
     }
     if (duong.startsWith('/ghep')) {   // chỉ mở được ngay trên máy Mac này
-      if (!may || q.headers['sec-fetch-site'] === 'cross-site') throw loi('Trang này chỉ mở được trên máy Mac', 403);
+      if (!may || q.headers['sec-fetch-site'] === 'cross-site') throw loi('Trang này chỉ mở được ngay trên máy tính chạy Nite Deck', 403);
       if (q.method === 'GET' && duong === '/ghep') { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return r.end(fs.readFileSync(path.join(GOC, 'web/ghep.html'))); }
       if (q.method !== 'POST' || q.headers['content-type'] !== 'application/json' || !q.headers.origin) throw loi('Không có', 404);
       const b = JSON.parse(await doc(q) || '{}');
-      if (duong === '/ghep/link') return gui({ link: `http://${TEN}.local:${CONG}/#k=${ch.khoa}`, phu: ips()[0] ? `http://${ips()[0]}:${CONG}/#k=${ch.khoa}` : null, xem: lanCuoi });
+      if (duong === '/ghep/link') { ra = await duongRa(); return gui({ link: `http://${TEN}.local:${CONG}/#k=${ch.khoa}`, phu: ips()[0] ? `http://${ips()[0]}:${CONG}/#k=${ch.khoa}` : null, xem: lanCuoi }); }
       if (duong === '/ghep/moi') { ch.khoa = crypto.randomBytes(24).toString('base64url'); luu(); return gui({ ok: 1 }); }
       if (duong === '/ghep/hub') {
-        if (b.bat === true) { const m = (await tim()).find((x) => /nest hub|home hub/i.test(x.loai)); if (!m) throw loi('Chưa thấy Google Home có màn hình. Bạn cho nó vào cùng Wi-Fi với máy Mac'); ch.hub = { id: m.id, ten: m.ten, khoa: ch.hub?.khoa || crypto.randomBytes(24).toString('base64url'), bat: true }; hub.ip = hub.ipDung = m.ip; hub.hong = 0; hub.tt = 'Đang mở…'; luu(); if (!THU) giuHub(); }
+        if (b.bat === true) { const m = (await tim()).find((x) => /nest hub|home hub/i.test(x.loai)); if (!m) throw loi('Chưa thấy Google Home có màn hình. Bạn cho nó vào cùng Wi-Fi với máy tính'); ch.hub = { id: m.id, ten: m.ten, khoa: ch.hub?.khoa || crypto.randomBytes(24).toString('base64url'), bat: true }; hub.ip = hub.ipDung = m.ip; hub.hong = 0; hub.tt = 'Đang mở…'; luu(); if (!THU) giuHub(); }
         else if (b.bat === false && ch.hub) { ch.hub.bat = false; luu(); hub.tt = 'Đã tắt'; (async () => { const h = await new Hub().noi(hub.ip || (await tim()).find((x) => x.id === ch.hub.id)?.ip); await h.dang(); await h.tat(); h.dong(); })().catch(() => {}); }
         return gui({ co: !!ch.hub, bat: !!ch.hub?.bat, ten: ch.hub?.ten, tt: hub.tt, goi: hub.goi && Date.now() - hub.goi, nho: hub.nho, chup: he.chupTt() });
       }
@@ -109,7 +109,8 @@ const mc = http.createServer(async (q, r) => {
       throw loi('Không có', 404);
     }
     if (!duong.startsWith('/api/')) throw loi('Không có', 404);
-    const than = q.method === 'POST' ? await doc(q) : ''; kiem(q, than, duong); lanCuoi = Date.now(); const b = than ? JSON.parse(than) : {};
+    const than = q.method === 'POST' ? await doc(q) : ''; kiem(q, than, duong); { const a = ip.replace(/^::ffff:/, ''); if (!laMay(ip) && !ips().includes(a) && a !== hub.ipDung) lanCuoi = Date.now(); }   // chỉ tính điện thoại, để biết nó đã vào được chưa
+    const b = than ? JSON.parse(than) : {};
     if (duong === '/api/ghi') { if (hub.nho.length > 60) hub.nho.shift(); hub.nho.push(`${new Date().toLocaleTimeString('vi')} ${String(b.m).slice(0, 200)}`); return gui({ ok: 1 }); }
     if (q.method === 'GET') { if (duong === '/api/o') return gui({ o: ch.o.filter(dungO).slice(0, 10).map(({ id, ten, icon }) => ({ id, ten, icon })) }); if (duong === '/api/may') return gui(await doMay()); if (duong === '/api/nhac') return gui(await he.nhac()); if (duong === '/api/ai') return gui(await soAi()); }
     else if (q.method === 'POST') {
