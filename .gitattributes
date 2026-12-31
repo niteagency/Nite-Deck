@@ -1,0 +1,2 @@
+# cai-dat.sh thành CRLF là hỏng trên máy Mac
+*.sh text eol=lf

@@ -1,7 +1,7 @@
 'use strict';
 const $ = (i) => document.getElementById(i), goi = async (d, b = {}) => { const r = await fetch(d, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }), k = await r.json(); if (!r.ok) throw new Error(k.loi); return k; };
 let k, phu = false; const ve = () => { const q = qrcode(0, 'M'); q.addData(phu && k.phu ? k.phu : k.link); q.make(); const i = new Image(); i.src = q.createDataURL(6, 12); i.alt = 'Mã ghép iPhone'; $('qr').replaceChildren(i); };
-async function tai() { try { k = await goi('/ghep/link'); ve(); $('xem').textContent = k.xem ? 'iPhone gọi lần cuối lúc ' + new Date(k.xem).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + '.' : ''; } catch (e) { $('tin').textContent = e.message; } }
+async function tai() { try { k = await goi('/ghep/link'); ve(); $('mo').href = '/' + new URL(k.link).hash; $('xem').textContent = k.xem ? 'iPhone gọi lần cuối lúc ' + new Date(k.xem).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + '.' : ''; } catch (e) { $('tin').textContent = e.message; } }
 $('phu').onclick = () => { phu = !phu; ve(); $('phu').textContent = phu ? 'Đang dùng mã dự phòng, quét lại nhé' : 'Quét rồi mà không vào được?'; };
 $('moi').onclick = async () => { if (!confirm('Đổi mã thì iPhone đang ghép sẽ bị ngắt, phải quét lại. Tiếp tục?')) return; await goi('/ghep/moi'); tai(); };
 const veHub = (h) => { $('hub').textContent = h.bat ? `${h.ten}: ${h.tt || 'Đang mở…'}` : 'Hiện Nite Deck trên Google Home có màn hình, từ 7:30 tới 22:00. Màn bị tắt thì tự mở lại.'; $('hubnut').textContent = h.bat ? 'Tắt trên Google Home' : 'Bật trên Google Home'; $('hubnut').className = h.bat ? 'phu' : ''; $('hubnut').hidden = false; $('hubnut').v = !h.bat; };

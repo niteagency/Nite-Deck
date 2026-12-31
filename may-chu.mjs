@@ -1,7 +1,8 @@
-// Nite Deck: Google Home hoặc iPhone trong cùng Wi-Fi bấm, máy Mac này làm. Chỉ chạy các ô có trong cấu hình, không nhận lệnh tự do.
-import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFile, execFileSync, spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { tim, Hub, DASH, NEN } from './hub.mjs';
+// Nite Deck: Google Home hoặc iPhone trong cùng Wi-Fi bấm, máy tính này làm. Chỉ chạy các ô có trong cấu hình, không nhận lệnh tự do.
+import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { tim, Hub, DASH, NEN } from './hub.mjs';
 const GOC = path.dirname(fileURLToPath(import.meta.url)), CONG = +(process.env.BP_CONG || 7788), THU = process.env.BP_THU === '1';   // THU: chỉ ghi lại việc, không làm thật
-const KHO = process.env.BP_KHO || path.join(os.homedir(), 'Library/Application Support/Nite Deck'), TEP = path.join(KHO, 'cau-hinh.json');
+const HE = await import(process.platform === 'win32' ? './may/win.mjs' : './may/mac.mjs');   // phần riêng của từng hệ điều hành
+const KHO = process.env.BP_KHO || HE.KHO, TEP = path.join(KHO, 'cau-hinh.json');
 const MAU = [['youtube', 'YouTube', 'play', 'web', 'https://www.youtube.com'], ['claude', 'Claude', 'chat', 'web', 'https://claude.ai'], ['chatgpt', 'ChatGPT', 'dots', 'web', 'https://chatgpt.com'], ['gemini', 'Gemini', 'star', 'web', 'https://gemini.google.com'], ['canva', 'Canva', 'pen', 'web', 'https://www.canva.com'],
   ['gmail', 'Gmail', 'mail', 'web', 'https://mail.google.com'], ['drive', 'Google Drive', 'cloud', 'web', 'https://drive.google.com'], ['taive', 'Tải về', 'folder', 'thumuc', '~/Downloads'], ['chup', 'Chụp màn hình', 'cam', 'chup', ''], ['khoa', 'Khóa máy', 'lock', 'khoa', '']].map(([id, ten, icon, kieu, gia]) => ({ id, ten, icon, kieu, gia }));
 fs.mkdirSync(KHO, { recursive: true, mode: 0o700 });
@@ -12,32 +13,18 @@ if (!ch.khoa || !ch.o) { ch.khoa ||= crypto.randomBytes(24).toString('base64url'
 const GD = path.join(KHO, 'giao-dien'), GDGOC = { 'logo.png': 'nite-lockup.png', 'nhac.png': 'sao.png', 'icon.png': 'icon.png' }, LOAI = { css: 'text/css; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 fs.mkdirSync(GD, { recursive: true }); if (!fs.existsSync(path.join(GD, 'mau.css'))) fs.copyFileSync(path.join(GOC, 'mau-giao-dien.css'), path.join(GD, 'mau.css'));
 const tepGd = (ten) => { const f = path.join(GD, ten); return fs.existsSync(f) ? f : GDGOC[ten] ? path.join(GOC, 'web', GDGOC[ten]) : null; };
-// Chụp như Shift+Cmd+4: hiện dấu cộng để kéo chọn vùng (Space để chọn cửa sổ, Esc để hủy). Bấm ô lần nữa khi đang chọn thì hủy
-let chup = null, chupTt = ''; async function chupVung() {
-  if (chup) { chup.kill('SIGINT'); chup = null; chupTt = 'hủy bằng nút'; return 'Đã hủy chụp'; }
-  const d = new Date(), h = (n) => String(n).padStart(2, '0'), ten = `Ảnh chụp Màn hình ${d.getFullYear()}-${h(d.getMonth() + 1)}-${h(d.getDate())} lúc ${h(d.getHours())}.${h(d.getMinutes())}.${h(d.getSeconds())}.png`, tam = path.join(KHO, `chup-${+d}.png`), lenh = ['-i', '-Jselection', tam];
-  if (THU) { chay('/usr/sbin/screencapture', lenh.slice(0, 2)); return 'Kéo chuột chọn vùng cần chụp'; }
-  const c = chup = spawn('/usr/sbin/screencapture', lenh, { stdio: ['ignore', 'ignore', 'pipe'] }); let err = '', het = false; c.stderr.on('data', (x) => { err += x; }); chupTt = 'đang chọn vùng';
-  const xong = new Promise((ok) => { c.on('error', (e) => { err += e.message; ok(); }); c.on('close', ok); }).then(async () => { het = true; if (chup === c) chup = null; if (!fs.existsSync(tam)) { if (chupTt === 'đang chọn vùng') chupTt = 'không có ảnh ' + err.trim(); return; } await catAnh(tam, ten); });
-  await Promise.race([xong, new Promise((x) => setTimeout(x, 500))]); if (het && err) throw loi('Lệnh chụp bị lỗi: ' + err.trim().slice(0, 80));
-  return 'Kéo chuột chọn vùng cần chụp';
-}
-async function catAnh(tam, ten) {   // ra Desktop như phím tắt; máy không cho vào Desktop thì để trong Hình ảnh
-  for (const [noi, thu] of [['Desktop', 'Desktop'], ['Hình ảnh', 'Pictures']]) try { await Promise.race([fs.promises.copyFile(tam, path.join(os.homedir(), thu, ten)), new Promise((_, no) => setTimeout(() => no(new Error('chờ quyền quá lâu')), 25000))]); fs.unlinkSync(tam); chupTt = 'đã lưu ở ' + noi; return; } catch (e) { chupTt = `${noi}: ${e.code || e.message}`; }
-}
-const dungO = (o) => o && /^[\w-]+$/.test(o.id) && (o.kieu === 'web' ? /^https?:\/\//.test(o.gia) : o.kieu === 'app' ? /^[\p{L}\d .+-]+$/u.test(o.gia) && !o.gia.startsWith('-') : o.kieu === 'thumuc' ? /^(~|\/)/.test(o.gia) : ['chup', 'khoa'].includes(o.kieu));
-const viec = [], chay = (f, a, ms = 8000) => new Promise((ok, no) => { if (THU && f !== TAY) { viec.push([path.basename(f), ...a]); const x = a.join(' '); return ok(x.includes('volume settings') ? '44' : x.includes('is running') ? 'true' : x.includes('player state') ? 'playing\nTên bài hát mẫu dài để thử cắt chữ\nCa sĩ mẫu\n60\nhttps://i.scdn.co/image/ab67616d0000b273000000000000000000000000' : ''); } execFile(f, a, { timeout: ms }, (e, r) => e ? no(e) : ok(String(r).trim())); });
-const TAY = path.join(GOC, 'tay'), osa = (...d) => chay('/usr/bin/osascript', d.flatMap((x) => ['-e', x]), 60000), loi = (m, s = 400) => Object.assign(new Error(m), { s });
+const dungO = (o) => o && /^[\w-]+$/.test(o.id) && (o.kieu === 'web' ? /^https?:\/\//.test(o.gia) : o.kieu === 'app' ? HE.dungApp(o.gia) : o.kieu === 'thumuc' ? HE.dungThuMuc(o.gia) : ['chup', 'khoa'].includes(o.kieu));
+const viec = [], loi = (m, s = 400) => Object.assign(new Error(m), { s }), he = HE.tao({ GOC, KHO, THU, viec, loi });
 
 async function lam(id) {
   const o = ch.o.find((x) => x.id === id); if (!dungO(o)) throw loi('Không có ô này', 404);
   try {
-    if (o.kieu === 'web') await chay('/usr/bin/open', [o.gia]);
-    else if (o.kieu === 'app') await chay('/usr/bin/open', ['-a', o.gia]);
-    else if (o.kieu === 'thumuc') await chay('/usr/bin/open', ['--', o.gia.replace(/^~/, os.homedir())]);
-    else if (o.kieu === 'khoa') { if (THU) viec.push(['khoa']); else await chay(TAY, ['khoa']); return 'Đã khóa máy'; }
-    else { if (!THU) try { await chay(TAY, ['quyen']); } catch { chay(TAY, ['xin']).catch(() => {}); throw loi('Máy Mac đang hỏi quyền ghi màn hình, bạn cho phép rồi bấm lại'); } return chupVung(); }
-  } catch (e) { throw e.s ? e : loi(o.kieu === 'thumuc' && e.killed ? 'Máy Mac đang hỏi quyền vào thư mục, bạn cho phép rồi bấm lại' : `Máy Mac chưa mở được ${o.ten}`); }
+    if (o.kieu === 'web') await he.moWeb(o.gia);
+    else if (o.kieu === 'app') await he.moApp(o.gia);
+    else if (o.kieu === 'thumuc') await he.moThuMuc(o.gia);
+    else if (o.kieu === 'khoa') { await he.khoa(); return 'Đã khóa máy'; }
+    else return await he.chup();
+  } catch (e) { throw e.s ? e : loi(`${HE.GOI} chưa mở được ${o.ten}`); }
   return 'Đã mở ' + o.ten;
 }
 // ---- Số của máy, chỉ đo khi iPhone đang xem ----
@@ -45,19 +32,12 @@ let truoc = null, cu = null, dangDo = null;
 const cpu = () => os.cpus().reduce((s, c) => { const t = c.times; s[0] += t.idle; s[1] += t.idle + t.user + t.sys + t.nice + t.irq; return s; }, [0, 0]);
 const doMay = () => dangDo ||= (async () => {
   if (cu && Date.now() - cu.luc < 1500) return cu.d;
-  if (!truoc || Date.now() - truoc.t > 20000) { truoc = { t: Date.now(), c: cpu(), s: JSON.parse(await chay(TAY, ['so'])) }; await new Promise((r) => setTimeout(r, 700)); }
-  const s = JSON.parse(await chay(TAY, ['so'])), c = cpu(), t = Date.now(), giay = (t - truoc.t) / 1000, k = fs.statfsSync('/System/Volumes/Data');
+  if (!truoc || Date.now() - truoc.t > 20000) { truoc = { t: Date.now(), c: cpu(), s: await he.soMay() }; await new Promise((r) => setTimeout(r, 700)); }
+  const s = await he.soMay(), c = cpu(), t = Date.now(), giay = (t - truoc.t) / 1000, k = fs.statfsSync(HE.O_DIA);
   const d = { cpu: Math.round(100 * (1 - (c[0] - truoc.c[0]) / Math.max(1, c[1] - truoc.c[1]))), nho: Math.min(100, Math.round(100 * s.dung / s.tong)), muc: s.muc, ung: s.ung, trong: k.bavail * k.bsize, dia: k.blocks * k.bsize, xuong: Math.max(0, (s.vao - truoc.s.vao) * 8 / giay), len: Math.max(0, (s.ra - truoc.s.ra) * 8 / giay) };
   truoc = { t, c, s }; cu = { luc: t, d }; return d;
 })().finally(() => { dangDo = null; });
-// ---- Nhạc: chỉ Spotify ----
-async function nhac() {
-  const v = await osa('output volume of (get volume settings)'), am = /^\d+$/.test(v) ? +v : null;
-  if (await osa('application "Spotify" is running') !== 'true') return { am, mo: false };
-  try { const [tt, ten, ca, sp, anh] = (await osa('with timeout of 5 seconds', 'tell application "Spotify" to return (player state as string) & linefeed & (name of current track) & linefeed & (artist of current track) & linefeed & (sound volume) & linefeed & (artwork url of current track)', 'end timeout')).split('\n'); return { am: am ?? +sp, loa: am === null ? 'Spotify' : 'may', mo: true, phat: tt === 'playing', ten, ca, anh: /^https:\/\/i\.scdn\.co\/image\/\w+$/.test(anh) ? anh : null }; }
-  catch (e) { return { am, mo: true, quyen: /-1743/.test(e.message) }; }
-}
-const LENH = { phat: 'playpause', sau: 'next track', truoc: 'previous track' };
+const NUT = ['phat', 'sau', 'truoc'];   // nút nhạc
 // ---- Số AI: lịch đọc số trên máy này ghi vào ai.json. ----
 const TEPAI = path.join(KHO, 'ai.json'), AIS = ['Claude', 'ChatGPT', 'Gemini'], aiMay = () => { try { return JSON.parse(fs.readFileSync(TEPAI, 'utf8')); } catch { return null; } };
 function ghiAi(ds) {
@@ -68,7 +48,7 @@ function ghiAi(ds) {
 const soAi = () => { const a = aiMay(); return a ? { noi: true, ai: a } : { noi: false }; };
 // ---- Cửa vào ----
 const TINH = { '/': ['index.html', 'text/html'], '/phim.js': ['phim.js', 'text/javascript'], '/phim.css': ['phim.css', 'text/css'], '/nite-lockup.png': ['nite-lockup.png', 'image/png'], '/sao.png': ['sao.png', 'image/png'], '/icon.png': ['icon.png', 'image/png'], '/qrcode.js': ['qrcode.js', 'text/javascript'], '/ghep.js': ['ghep.js', 'text/javascript'] };
-const TEN = (() => { try { return execFileSync('/usr/sbin/scutil', ['--get', 'LocalHostName']).toString().trim(); } catch { return os.hostname().split('.')[0]; } })(), ips = () => Object.values(os.networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
+const TEN = HE.tenMay(), ips = () => Object.values(os.networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
 const trongNha = (a) => { a = a.replace(/^::ffff:/, ''); return /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a) || a === '::1' || /^(fe80|f[cd])/i.test(a); }, laMay = (a) => /^(::ffff:)?127\.|^::1$/.test(a);
 let vL = 0, vC = ''; const banWeb = () => { if (Date.now() - vL > 10000) { vL = Date.now(); vC = String(Math.max(...['index.html', 'phim.js', 'phim.css'].map((f) => path.join(GOC, 'web', f)).concat(GD, fs.readdirSync(GD).map((f) => path.join(GD, f))).map((f) => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs || 0))); } return vC; };   // đổi thì iPhone tự tải lại
 // ---- Google Home: mở Nite Deck trên màn, bị tắt thì mở lại. Ai đang chiếu thứ khác thì để yên ----
@@ -123,7 +103,7 @@ const mc = http.createServer(async (q, r) => {
       if (duong === '/ghep/hub') {
         if (b.bat === true) { const m = (await tim()).find((x) => /nest hub|home hub/i.test(x.loai)); if (!m) throw loi('Chưa thấy Google Home có màn hình. Bạn cho nó vào cùng Wi-Fi với máy Mac'); ch.hub = { id: m.id, ten: m.ten, khoa: ch.hub?.khoa || crypto.randomBytes(24).toString('base64url'), bat: true }; hub.ip = hub.ipDung = m.ip; hub.hong = 0; hub.tt = 'Đang mở…'; luu(); if (!THU) giuHub(); }
         else if (b.bat === false && ch.hub) { ch.hub.bat = false; luu(); hub.tt = 'Đã tắt'; (async () => { const h = await new Hub().noi(hub.ip || (await tim()).find((x) => x.id === ch.hub.id)?.ip); await h.dang(); await h.tat(); h.dong(); })().catch(() => {}); }
-        return gui({ co: !!ch.hub, bat: !!ch.hub?.bat, ten: ch.hub?.ten, tt: hub.tt, goi: hub.goi && Date.now() - hub.goi, nho: hub.nho, chup: chupTt });
+        return gui({ co: !!ch.hub, bat: !!ch.hub?.bat, ten: ch.hub?.ten, tt: hub.tt, goi: hub.goi && Date.now() - hub.goi, nho: hub.nho, chup: he.chupTt() });
       }
       if (duong === '/ghep/ai') { ghiAi(b.ai); return gui({ ok: 1 }); }
       throw loi('Không có', 404);
@@ -131,17 +111,15 @@ const mc = http.createServer(async (q, r) => {
     if (!duong.startsWith('/api/')) throw loi('Không có', 404);
     const than = q.method === 'POST' ? await doc(q) : ''; kiem(q, than, duong); lanCuoi = Date.now(); const b = than ? JSON.parse(than) : {};
     if (duong === '/api/ghi') { if (hub.nho.length > 60) hub.nho.shift(); hub.nho.push(`${new Date().toLocaleTimeString('vi')} ${String(b.m).slice(0, 200)}`); return gui({ ok: 1 }); }
-    if (q.method === 'GET') { if (duong === '/api/o') return gui({ o: ch.o.filter(dungO).slice(0, 10).map(({ id, ten, icon }) => ({ id, ten, icon })) }); if (duong === '/api/may') return gui(await doMay()); if (duong === '/api/nhac') return gui(await nhac()); if (duong === '/api/ai') return gui(await soAi()); }
+    if (q.method === 'GET') { if (duong === '/api/o') return gui({ o: ch.o.filter(dungO).slice(0, 10).map(({ id, ten, icon }) => ({ id, ten, icon })) }); if (duong === '/api/may') return gui(await doMay()); if (duong === '/api/nhac') return gui(await he.nhac()); if (duong === '/api/ai') return gui(await soAi()); }
     else if (q.method === 'POST') {
       if (duong === '/api/bam') return gui({ bao: await lam(b.id) });
-      if (duong === '/api/giamsat') { await chay('/usr/bin/open', ['-a', 'Activity Monitor']); return gui({ bao: 'Đã mở Giám sát hoạt động' }); }
-      if (duong === '/api/am') { if (!Number.isInteger(b.v) || b.v < 0 || b.v > 100) throw loi('Âm lượng từ 0 đến 100');
-        if (/^\d+$/.test(await osa('output volume of (get volume settings)'))) await osa(`set volume output volume ${b.v}`);
-        else if (await osa('application "Spotify" is running') === 'true') await osa(`tell application "Spotify" to set sound volume to ${b.v}`); else throw loi('Loa này chỉ chỉnh được trên loa'); return gui({ am: b.v }); }
-      if (duong === '/api/nhac') { if (!Object.hasOwn(LENH, b.l)) throw loi('Không có nút này'); try { await osa(`tell application "Spotify" to ${LENH[b.l]}`); } catch (e) { throw loi(/-1743/.test(e.message) ? 'Máy Mac chưa cho phép điều khiển Spotify' : 'Spotify chưa nhận lệnh'); } return gui({ ok: 1 }); }
+      if (duong === '/api/giamsat') return gui({ bao: await he.giamSat() });
+      if (duong === '/api/am') { if (!Number.isInteger(b.v) || b.v < 0 || b.v > 100) throw loi('Âm lượng từ 0 đến 100'); await he.datAm(b.v); return gui({ am: b.v }); }
+      if (duong === '/api/nhac') { if (!NUT.includes(b.l)) throw loi('Không có nút này'); await he.lenhNhac(b.l); return gui({ ok: 1 }); }
     }
     throw loi('Không có', 404);
-  } catch (e) { if (!e.s) console.error(e); if (!r.headersSent) gui({ loi: e.s ? e.message : 'Máy Mac gặp lỗi, bạn thử lại', gio: e.gio }, e.s || 500); }
+  } catch (e) { if (!e.s) console.error(e); if (!r.headersSent) gui({ loi: e.s ? e.message : `${HE.GOI} gặp lỗi, bạn thử lại`, gio: e.gio }, e.s || 500); }
 });
 let lanCuoi = null;
 mc.on('error', (e) => { console.error(e.message); process.exit(1); }); mc.listen(CONG, () => console.log('Nite Deck chạy ở cổng', CONG));
