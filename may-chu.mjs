@@ -6,7 +6,8 @@ const KHO = process.env.BP_KHO || HE.KHO, TEP = path.join(KHO, 'cau-hinh.json');
 const MAU = [['youtube', 'YouTube', 'play', 'web', 'https://www.youtube.com'], ['claude', 'Claude', 'chat', 'web', 'https://claude.ai'], ['chatgpt', 'ChatGPT', 'dots', 'web', 'https://chatgpt.com'], ['gemini', 'Gemini', 'star', 'web', 'https://gemini.google.com'], ['canva', 'Canva', 'pen', 'web', 'https://www.canva.com'],
   ['gmail', 'Gmail', 'mail', 'web', 'https://mail.google.com'], ['drive', 'Google Drive', 'cloud', 'web', 'https://drive.google.com'], ['taive', 'Tải về', 'folder', 'thumuc', '~/Downloads'], ['chup', 'Chụp màn hình', 'cam', 'chup', ''], ['khoa', 'Khóa máy', 'lock', 'khoa', '']].map(([id, ten, icon, kieu, gia]) => ({ id, ten, icon, kieu, gia }));
 fs.mkdirSync(KHO, { recursive: true, mode: 0o700 });
-let ch = {}; try { ch = JSON.parse(fs.readFileSync(TEP, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') { console.error('Cấu hình hỏng, không ghi đè:', e.message); process.exit(1); } }
+const docJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));   // Notepad của Windows có thể thêm dấu BOM ở đầu tệp
+let ch = {}; try { ch = docJson(TEP); } catch (e) { if (e.code !== 'ENOENT') { console.error('Cấu hình hỏng, không ghi đè:', e.message); process.exit(1); } }
 const luu = () => { const t = TEP + '.moi'; fs.writeFileSync(t, JSON.stringify(ch, null, 2), { mode: 0o600 }); fs.renameSync(t, TEP); };
 if (!ch.khoa || !ch.o) { ch.khoa ||= crypto.randomBytes(24).toString('base64url'); ch.o ||= MAU; luu(); }
 // Giao diện của người dùng: màu, logo, ảnh nền đặt ở thư mục này. Thiếu tệp nào thì dùng hình gốc trong web/
@@ -39,7 +40,7 @@ const doMay = () => dangDo ||= (async () => {
 })().finally(() => { dangDo = null; });
 const NUT = ['phat', 'sau', 'truoc'];   // nút nhạc
 // ---- Số AI: lịch đọc số trên máy này ghi vào ai.json. ----
-const TEPAI = path.join(KHO, 'ai.json'), AIS = ['Claude', 'ChatGPT', 'Gemini'], aiMay = () => { try { return JSON.parse(fs.readFileSync(TEPAI, 'utf8')); } catch { return null; } };
+const TEPAI = path.join(KHO, 'ai.json'), AIS = ['Claude', 'ChatGPT', 'Gemini'], aiMay = () => { try { return docJson(TEPAI); } catch { return null; } };
 function ghiAi(ds) {
   if (!Array.isArray(ds) || !ds.length || ds.length > 3) throw loi('Thiếu số AI'); const cu = aiMay() || [];
   for (const { name, left, reset } of ds) { const t = reset ? Date.parse(reset) : null; if (!AIS.includes(name) || !Number.isInteger(left) || left < 0 || left > 100 || (reset && Number.isNaN(t))) throw loi('Số AI không hợp lệ'); const i = cu.findIndex((x) => x.name === name), m = { name, left, reset: t ? new Date(t).toISOString() : null, at: new Date().toISOString() }; i < 0 ? cu.push(m) : (cu[i] = m); }

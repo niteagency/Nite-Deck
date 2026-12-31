@@ -32,15 +32,17 @@ function docSo(tep) {
 
 export function tao({ GOC, THU, viec, loi }) {   // THU: chỉ ghi lại việc, không làm thật
   // Không đi qua cmd hay PowerShell. Mã thoát bị bỏ qua vì explorer.exe hay trả 1 dù đã mở được
-  const chay = (f, a) => { if (THU) { viec.push([path.win32.basename(f, '.exe'), ...a]); return Promise.resolve(); } return new Promise((ok, no) => { const c = spawn(f, a, { windowsVerbatimArguments: true, stdio: 'ignore' }), h = setTimeout(ok, 5000); c.on('error', (e) => { clearTimeout(h); no(e); }); c.on('exit', () => { clearTimeout(h); ok(); }); c.unref(); }); };
-  const moTep = (d) => chay(EXPLORER, [`"${d}"`]);   // luôn bọc nháy: explorer coi dấu phẩy là ngăn cách. Dấu nháy đã bị chặn từ dungApp, dungThuMuc
+  const chay = (f, a, cwd) => { if (THU) { viec.push([path.win32.basename(f, '.exe'), ...a, ...(cwd ? [cwd] : [])]); return Promise.resolve(); } return new Promise((ok, no) => { const c = spawn(f, a, { cwd, windowsVerbatimArguments: true, stdio: 'ignore' }), h = setTimeout(ok, 5000); c.on('error', (e) => { clearTimeout(h); no(e); }); c.on('exit', () => { clearTimeout(h); ok(); }); c.unref(); }); };
+  // rundll32 đưa cửa sổ lên trước, còn explorer.exe hay để nó nằm khuất phía sau. Nhưng rundll32 không đọc được chữ có dấu, gặp thì dùng explorer
+  const mo = (d) => chay(RUNDLL, ['url.dll,FileProtocolHandler', d]);
+  const moTep = (d) => /^[\x20-\x7e]+$/.test(d) ? mo(d) : chay(EXPLORER, [`"${d}"`]);   // luôn bọc nháy: explorer coi dấu phẩy là ngăn cách. Dấu nháy đã bị chặn từ dungApp, dungThuMuc
   const co = (d, kieu) => THU || !!fs.statSync(d, { throwIfNoEntry: false })?.[kieu]();
   const chua = (viec) => async () => { throw loi(`${viec} chưa có trên bản Windows`, 501); };
   const so = docSo(path.join(GOC, 'may', 'win-so.ps1'));
   return {
-    moWeb: async (g) => { const u = new URL(g); if (!/^https?:$/.test(u.protocol) || /["\s]/.test(u.href)) throw loi('Địa chỉ web không hợp lệ'); await chay(RUNDLL, ['url.dll,FileProtocolHandler', u.href]); },
+    moWeb: async (g) => { const u = new URL(g); if (!/^https?:$/.test(u.protocol) || /["\s]/.test(u.href)) throw loi('Địa chỉ web không hợp lệ'); await mo(u.href); },
     moApp: async (g) => { if (APPID.test(g)) return moTep(g); const d = DUONG.test(g) ? path.win32.normalize(g) : timApp(g) || (THU ? g : ''); if (!d || !co(d, 'isFile')) throw loi('Không tìm thấy app này trên máy'); await moTep(d); },
-    moThuMuc: async (g) => { const d = path.win32.normalize(g.replace(/^~/, () => os.homedir())); if (!co(d, 'isDirectory')) throw loi('Không tìm thấy thư mục này trên máy'); await moTep(d); },
+    moThuMuc: async (g) => { const d = path.win32.normalize(g.replace(/^~/, () => os.homedir())); if (!co(d, 'isDirectory')) throw loi('Không tìm thấy thư mục này trên máy'); await chay(RUNDLL, ['url.dll,FileProtocolHandler', '.'], d); },   // đứng sẵn trong thư mục rồi mở ".": tên có dấu vẫn được, đang mở rồi thì dùng lại cửa sổ đó
     khoa: () => chay(RUNDLL, ['user32.dll,LockWorkStation']),
     soMay: async () => { const s = await so(), tong = os.totalmem(), dung = tong - os.freemem(); return { dung, tong, muc: dung / tong > .9 ? 2 : 1, ung: s.ung, vao: s.vao, ra: s.ra }; },
     giamSat: async () => { await moTep(path.win32.join(HE, 'System32', 'Taskmgr.exe')); return 'Đã mở Task Manager'; },
