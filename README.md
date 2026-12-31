@@ -1,12 +1,21 @@
 # Nite Deck
 
-Biến iPhone cũ (hoặc Google Nest Hub) thành bảng phím điều khiển máy Mac qua Wi-Fi. Chạm một ô trên điện thoại, máy Mac mở app, mở web, chụp màn hình, chỉnh nhạc.
+**Biến Google Home có màn hình thành bảng phím điều khiển máy Mac.** Chạm một ô trên Google Nest Hub, máy Mac mở app, mở web, chụp màn hình, chỉnh nhạc. Không có Google Home thì dùng iPhone, đời nào cũng được.
 
-*Turn a spare iPhone or a Google Nest Hub into a touch control board for your Mac over local Wi-Fi. The interface is in Vietnamese.*
+*Turn a Google Nest Hub into a touch control board for your Mac over local Wi-Fi. Any iPhone works too. The interface is in Vietnamese.*
 
-![Trang Phím tắt](anh/phim-tat.png)
+![Nite Deck chạy trên Google Nest Hub](anh/google-home.jpg)
+
+## Khác gì các app cùng loại
+Bảng phím trên điện thoại hoặc iPad thì nhiều app đã có sẵn. Nite Deck chạy được **ngay trên Google Home có màn hình**, chiếc màn vốn chỉ để xem giờ và nghe nhạc trên bàn:
+
+- Bật một lần, sau đó bảng phím tự hiện lên Google Home từ 7:30 tới 22:00, lỡ bị tắt thì tự mở lại.
+- Chạm trực tiếp trên màn Google Home, không cần cầm điện thoại.
+- Không cần đăng ký tài khoản, lệnh bấm đi thẳng trong Wi-Fi nhà bạn.
 
 **Dùng miễn phí, sửa thoải mái, không được bán lại.** Màu nền, logo và các ô đều thay được, bạn không cần giữ logo hay màu của Nite.
+
+![Trang Phím tắt](anh/phim-tat.png)
 
 ## Có gì
 - **Phím tắt:** 10 ô mở web, app, thư mục, chụp vùng màn hình, khóa máy. Tự đổi được.
@@ -18,9 +27,11 @@ Biến iPhone cũ (hoặc Google Nest Hub) thành bảng phím điều khiển m
 - Máy Mac chạy macOS 14 trở lên
 - [Node.js](https://nodejs.org) 20 trở lên
 - Bộ biên dịch của Apple: `xcode-select --install`
-- iPhone cùng Wi-Fi với máy Mac
+- Một trong hai, cùng Wi-Fi với máy Mac:
+  - **Google Nest Hub** (Google Home loại có màn hình, loại chỉ có loa thì không dùng được)
+  - hoặc **iPhone nào cũng được**, kể cả máy cũ để không, từ iPhone 6s trở lên (iOS 14.5 trở lên)
 
-Đã chạy thử trên máy Mac chip Apple, macOS 26, Node.js 26. Máy Intel và các bản cũ hơn chưa thử.
+Đã chạy thử trên máy Mac chip Apple, macOS 26, Node.js 26. Máy Intel, các bản cũ hơn và từng đời iPhone thì chưa thử hết.
 
 ## Cài
 Bấm **Code → Download ZIP** rồi giải nén, hoặc dùng `git clone`. Mở Terminal trong thư mục đó và chạy:
@@ -29,9 +40,14 @@ Bấm **Code → Download ZIP** rồi giải nén, hoặc dùng `git clone`. M�
 ./cai-dat.sh
 ```
 
-App được dựng ngay trên máy bạn và đặt ở `~/Applications/Nite Deck.app`. Mở app, bấm biểu tượng ô vuông trên thanh menu, chọn **Ghép iPhone…** rồi quét mã bằng iPhone, mở bằng Safari, chọn **Chia sẻ → Thêm vào MH chính**.
+App được dựng ngay trên máy bạn và đặt ở `~/Applications/Nite Deck.app`. Mở app, bấm biểu tượng ô vuông trên thanh menu, chọn **Ghép iPhone…** để mở trang ghép, rồi:
 
-macOS sẽ hỏi quyền khi cần: mạng nội bộ (để iPhone kết nối), ghi màn hình (ô Chụp màn hình), điều khiển Spotify (trang Nhạc), vào thư mục.
+- **Google Home:** trong trang ghép, bấm **Bật trên Google Home**. Bảng phím hiện lên màn sau vài giây.
+- **iPhone:** quét mã trong trang ghép bằng Camera, mở bằng Safari, chọn **Chia sẻ → Thêm vào MH chính**.
+
+Dùng cả hai cùng lúc cũng được.
+
+macOS sẽ hỏi quyền khi cần: mạng nội bộ (để Google Home và iPhone kết nối), ghi màn hình (ô Chụp màn hình), điều khiển Spotify (trang Nhạc), vào thư mục.
 
 ## Đổi các ô
 Sửa mục `o` trong `~/Library/Application Support/Nite Deck/cau-hinh.json`, rồi tắt và mở lại app. Tối đa 10 ô.
@@ -59,10 +75,10 @@ Không cần đụng mã. Bấm biểu tượng trên thanh menu, chọn **Đổ
 | Biểu tượng trên iPhone | thả `icon.png` hình vuông, rồi thêm lại vào MH chính |
 | Ảnh nền | thả `nen.jpg`, trong `mau.css` ghi `--anh-nen: url(/gd/nen.jpg);` |
 
-Lưu xong, iPhone tự đổi sau vài giây. Muốn về bản gốc thì xóa hình bạn đã thả vào; với màu thì xóa `mau.css` rồi tắt và mở lại app. Cài bản mới không làm mất những gì bạn đã đổi.
+Lưu xong, bảng phím tự đổi sau vài giây. Muốn về bản gốc thì xóa hình bạn đã thả vào; với màu thì xóa `mau.css` rồi tắt và mở lại app. Cài bản mới không làm mất những gì bạn đã đổi.
 
-## Google Nest Hub
-Trong trang ghép, bấm **Bật trên Google Home**. Máy Mac tự mở bảng phím trên màn từ 7:30 tới 22:00, bị tắt thì mở lại, và để yên khi màn đang chiếu thứ khác. Phần này dùng ứng dụng DashCast của bên thứ ba. Mới thử trên một chiếc Nest Hub.
+## Thêm về Google Home
+Khi màn đang chiếu thứ khác (YouTube, nhạc, camera) thì Nite Deck để yên, không chen ngang. Phần này dùng ứng dụng DashCast của bên thứ ba. Mới thử trên một chiếc Nest Hub, nếu máy bạn gặp lỗi thì mở mục **Issues** báo giúp.
 
 ## Số AI
 App không tự đăng nhập hay lấy số của bạn. Muốn hiện số thì tự gửi vào từ chính máy Mac:

@@ -1,4 +1,4 @@
-// Nite Deck: iPhone trong cùng Wi-Fi bấm, máy Mac này làm. Chỉ chạy các ô có trong cấu hình, không nhận lệnh tự do.
+// Nite Deck: Google Home hoặc iPhone trong cùng Wi-Fi bấm, máy Mac này làm. Chỉ chạy các ô có trong cấu hình, không nhận lệnh tự do.
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFile, execFileSync, spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { tim, Hub, DASH, NEN } from './hub.mjs';
 const GOC = path.dirname(fileURLToPath(import.meta.url)), CONG = +(process.env.BP_CONG || 7788), THU = process.env.BP_THU === '1';   // THU: chỉ ghi lại việc, không làm thật
 const KHO = process.env.BP_KHO || path.join(os.homedir(), 'Library/Application Support/Nite Deck'), TEP = path.join(KHO, 'cau-hinh.json');
