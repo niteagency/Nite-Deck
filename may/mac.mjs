@@ -39,6 +39,7 @@ export function tao({ GOC, KHO, THU, viec, loi }) {   // THU: chỉ ghi lại vi
       try { const [tt, ten, ca, sp, anh] = (await osa('with timeout of 5 seconds', 'tell application "Spotify" to return (player state as string) & linefeed & (name of current track) & linefeed & (artist of current track) & linefeed & (sound volume) & linefeed & (artwork url of current track)', 'end timeout')).split('\n'); return { am: am ?? +sp, loa: am === null ? 'Spotify' : 'may', mo: true, phat: tt === 'playing', ten, ca, anh: /^https:\/\/i\.scdn\.co\/image\/\w+$/.test(anh) ? anh : null }; }
       catch (e) { return { am, mo: true, quyen: /-1743/.test(e.message) }; }
     },
+    anhNhac: () => null,   // ảnh bìa trên Mac là link của Spotify, web tự lấy
     async lenhNhac(l) { try { await osa(`tell application "Spotify" to ${LENH[l]}`); } catch (e) { throw loi(/-1743/.test(e.message) ? 'Máy Mac chưa cho phép điều khiển Spotify' : 'Spotify chưa nhận lệnh'); } },
     async datAm(v) {
       if (/^\d+$/.test(await osa('output volume of (get volume settings)'))) await osa(`set volume output volume ${v}`);
